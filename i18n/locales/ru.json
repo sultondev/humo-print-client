@@ -417,6 +417,7 @@
     "name_placeholder": "Полное имя",
     "phone_label": "Телефон",
     "phone_placeholder": "+998 90 123 45 67",
+    "phone_error": "Введите номер телефона полностью",
     "message_label": "Сообщение",
     "message_placeholder": "Напишите ваш вопрос...",
     "submit_btn": "Отправить →",

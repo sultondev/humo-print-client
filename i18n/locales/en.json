@@ -417,6 +417,7 @@
     "name_placeholder": "Full name",
     "phone_label": "Phone",
     "phone_placeholder": "+998 90 123 45 67",
+    "phone_error": "Please enter the full phone number",
     "message_label": "Message",
     "message_placeholder": "Write your question...",
     "submit_btn": "Send Message →",

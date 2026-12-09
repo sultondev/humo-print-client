@@ -39,6 +39,21 @@ const pending = ref(false)
 const submitError = ref<string | null>(null)
 const rateLimited = ref(false)
 
+// ── input masks ──────────────────────────────────────────────────────────────
+// Phone: display "+998 90 123 45 67", send "+998901234567" (digits only)
+const { el: phoneEl, unmasked: phoneUnmasked, complete: phoneComplete } = useIMask(UZ_PHONE_MASK)
+watch(phoneUnmasked, v => { form.phone = v ? '+998' + v : '' })
+
+// Qty: display digits only, send as plain number string
+const { el: qtyEl, unmasked: qtyUnmasked } = useIMask({
+  mask: Number,
+  min: 1,
+  scale: 0,
+  signed: false,
+  thousandsSeparator: '',
+})
+watch(qtyUnmasked, v => { form.qty = v })
+
 const PRODUCT_ICONS = ['💳', '📖', '🚩', '📃', '⭐', '☕', '📦', '✨']
 const PRODUCT_DESCS: Record<string, string> = {
   uz: ['Korporativ va shaxsiy', 'Buklet, jurnal, kitob', 'Tashqi reklama', 'Reklama varaqalar', 'Brendlangan stikerlar', "Brendlangan sovg'alar", 'Quti, paket, maxsus forma', 'Boshqa bosma xizmatlar'],
@@ -65,7 +80,7 @@ const validate = (): boolean => {
   Object.assign(errors, { name: undefined, phone: undefined, product: undefined, qty: undefined })
   let valid = true
   if (!form.name.trim()) { errors.name = t('order.name_error'); valid = false }
-  if (!form.phone.trim()) { errors.phone = t('order.phone_error'); valid = false }
+  if (!phoneComplete.value) { errors.phone = t('order.phone_error'); valid = false }
   if (!form.product) { errors.product = t('order.product_error'); valid = false }
   if (!form.qty) { errors.qty = t('order.qty_error'); valid = false }
   return valid
@@ -192,7 +207,7 @@ const inputStyle = 'padding: 14px 16px;'
                   {{ t('order.phone_label') }} <span class="text-accent">*</span>
                 </label>
                 <input
-                  v-model="form.phone"
+                  ref="phoneEl"
                   type="tel"
                   :placeholder="t('order.phone_placeholder')"
                   :class="inputClass(errors.phone)"
@@ -221,9 +236,9 @@ const inputStyle = 'padding: 14px 16px;'
                   {{ t('order.qty_label') }} <span class="text-accent">*</span>
                 </label>
                 <input
-                  v-model="form.qty"
-                  type="number"
-                  min="1"
+                  ref="qtyEl"
+                  type="text"
+                  inputmode="numeric"
                   :placeholder="t('order.qty_placeholder')"
                   :class="inputClass(errors.qty)"
                   :style="inputStyle"
