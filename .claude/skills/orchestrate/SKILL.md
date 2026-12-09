@@ -16,6 +16,8 @@ Task: $ARGUMENTS
 
 1. Read `CLAUDE.md` and skim the files the task touches. If the request is ambiguous in a way that
    changes the result (which page, which locale copy, which design), ask the user once; otherwise decide.
+   If the task is "implement the API described in <file>.md", build the plan from step 2 of the
+   `frontend-api-implementer` skill (one unit per resource) and give developers its rules in their brief.
 2. Break the work into units. A unit = a set of files one developer can own. Units may run in
    parallel **only if their file sets don't overlap**. Locale files (`i18n/locales/*.json`) are shared
    by almost everything — give them to exactly one unit, or have each unit return the keys it needs

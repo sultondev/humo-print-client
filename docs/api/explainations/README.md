@@ -6,6 +6,13 @@
 
 These documents tell the backend developer or agent (NestJS) exactly what the Nuxt frontend in this repo sends and expects, so the API can be built to work with the current frontend unchanged. The frontend code is the source of truth. Each resource file also lists **mismatches**: places where the frontend and its own declared types (`app/types/api.ts`) disagree, or where the frontend has a bug.
 
+### The other direction: backend → frontend
+
+When the backend changes or adds endpoints, it describes them either in that resource's `## Backend notes`
+section or in a file under `docs/api/backend/`. The frontend then implements them with the
+`frontend-api-implementer` skill (`.claude/skills/frontend-api-implementer`). That skill also regenerates
+these files afterwards.
+
 ## Endpoints
 
 | Resource | Method | Path | Status | Spec |
