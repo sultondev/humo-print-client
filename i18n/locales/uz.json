@@ -329,6 +329,7 @@
     "qty_placeholder": "100",
     "qty_error": "Miqdorni kiriting",
     "date_label": "Kerakli sana",
+    "date_placeholder": "Sanani tanlang",
     "optional": "(ixtiyoriy)",
     "note_label": "Qo'shimcha izoh",
     "note_placeholder": "Dizayn haqida, o'lcham yoki boshqa tafsilotlar...",
@@ -367,6 +368,7 @@
         "val": "Du–Ju: 9:00–18:00"
       }
     ],
+    "promo_coming_soon": "Tez kunda",
     "promo_label": "Promo-kod",
     "promo_placeholder": "Masalan: HUMO10",
     "promo_apply": "Qo'llash",
@@ -415,6 +417,7 @@
     "name_placeholder": "To'liq ismingiz",
     "phone_label": "Telefon",
     "phone_placeholder": "+998 90 123 45 67",
+    "phone_error": "Telefon raqamini to'liq kiriting",
     "message_label": "Xabar",
     "message_placeholder": "Savolingizni yozing...",
     "submit_btn": "Xabar yuborish →",

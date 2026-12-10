@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import IMask from 'imask'
-
 const { t, tm, rt } = useI18n()
 
 useSeoMeta({ title: computed(() => `${t('contact.page_title')} — humoprint`) })
@@ -14,34 +12,23 @@ const pending = ref(false)
 const submitError = ref<string | null>(null)
 const rateLimited = ref(false)
 
-// Phone mask: +998 (XX) XXX-XX-XX
-const phoneInputRef = ref<HTMLInputElement | null>(null)
-let phoneMask: ReturnType<typeof IMask> | null = null
-
-onMounted(() => {
-  if (phoneInputRef.value) {
-    phoneMask = IMask(phoneInputRef.value, {
-      mask: '+{998} (00) 000-00-00',
-    })
-    phoneMask.on('accept', () => {
-      form.phone = phoneMask!.unmaskedValue
-    })
-  }
-})
-
-onBeforeUnmount(() => {
-  phoneMask?.destroy()
-})
+// Phone: display "+998 90 123 45 67", send "+998901234567".
+const { el: phoneInputRef, unmasked: phoneUnmasked, complete: phoneComplete } = useIMask(UZ_PHONE_MASK)
+watch(phoneUnmasked, v => { form.phone = v ? '+998' + v : '' })
 
 const onSubmit = async () => {
-  pending.value = true
   submitError.value = null
+  if (!phoneComplete.value) {
+    submitError.value = t('contact.phone_error')
+    return
+  }
+  pending.value = true
   try {
     const visitorId = await getVisitorId()
     await apiFetch('/api/v1/contacts', {
       method: 'POST',
       headers: { 'X-Fingerprint': visitorId },
-      body: { name: form.name, phone: `+998${form.phone}`, message: form.message },
+      body: { name: form.name.trim(), phone: form.phone, message: form.message.trim() },
       retry: 0,
     })
     sent.value = true
