@@ -129,3 +129,38 @@ curl -X POST "$API/api/v1/new-orders" \
 
 ## Backend notes
 <!-- Owned by the backend team/agent. Not overwritten by regeneration. -->
+
+### 2026-12-09: print-erp-back implemented this spec (uncommitted in print-erp-back)
+
+**Status:** `POST /api/v1/new-orders` now accepts exactly what the website sends. No frontend change is required.
+
+- **Encoding:** `multipart/form-data` with an optional `file` part, or JSON without a file. Values are coerced from strings.
+- **`productType`:** all 24 labels in the table above, plus the canonical values, are accepted case-insensitively. They are stored as the canonical English value. Anything else → 400.
+- **`quantity`:** an integer string, 1–1 000 000.
+- **`phone`:** must match `^\+998\d{9}$`. Spaces, dashes and parentheses are stripped first.
+- **`name` / `note`:** trimmed. Max lengths are 100 / 2000.
+- **`requiredDate`:** `YYYY-MM-DD`. It must be a real date, not before today in Asia/Tashkent.
+- **`file`:** `.pdf .ai .jpg .jpeg .png`, max **50 MB**, one file. It is stored in a private Supabase Storage bucket, under a generated key that contains no user input; the content type is taken from the extension. Staff download it through `GET /api/v1/new-orders/:id/file`, which returns a 1-hour signed URL.
+- **`fileUrl`:** the public form can no longer set it (→ 400). It is admin-only through `PATCH`.
+
+**Actual responses**
+- `201` → `{ "success": true, "data": { "id": "…", "name": "Ali Valiyev", "phone": "+998901234567", "productType": "Business Card", "quantity": 500, "requiredDate": "2026-12-20", "note": null, "fileUrl": null, "fileName": "logo.pdf", "status": "new", "createdAt": "…", "updatedAt": "…" } }`. The website ignores it.
+- **Errors** are always `{ "success": false, "statusCode", "message", "error", "timestamp", "path" }`, and `message` is always a string:
+
+| Status | When | `message` example |
+|---|---|---|
+| `400` | Validation failed | `phone must be +998 followed by 9 digits` (messages are joined with `, `) |
+| `400` | Unsupported file type | `Unsupported file type. Allowed: .pdf, .ai, .jpg, .jpeg, .png` |
+| `400` | File too large | `File is larger than 50 MB` |
+| `400` | `X-Fingerprint` header missing | `Missing X-Fingerprint header.` |
+| `429` | Rate limited | same visitor + same route within 60 s after a **successful** submit, or more than 5 requests/min per IP |
+| `503` | Storage not configured or upload failed | `File uploads are temporarily unavailable.` / `File upload failed. Please try again later.` — the site shows this verbatim |
+
+A failed submission (400 or 503) does **not** start the 60-second lock, so the visitor can fix the form and resubmit at once.
+
+**Deviations:** none from the frontend contract. The suggested rate limit was 5 per 10 min; the existing 5/min per IP plus a 60 s lock per visitor is kept. Validation errors are 400 with a joined `message`. There is no per-field `errors` map yet.
+
+**Before deploy:**
+1. Run migration `1796900000000-AddFileToNewOrders`.
+2. Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_BUCKET`, and create the private bucket.
+

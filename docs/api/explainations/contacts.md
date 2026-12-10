@@ -88,3 +88,17 @@ curl -X POST "$API/api/v1/contacts" \
 
 ## Backend notes
 <!-- Owned by the backend team/agent. Not overwritten by regeneration. -->
+
+### 2026-12-09: print-erp-back implemented this spec (uncommitted in print-erp-back)
+
+**Status:** `POST /api/v1/contacts` matches this spec. No frontend change is required.
+
+- **`phone`:** validated as `^\+998\d{9}$` after stripping spaces, dashes and parentheses. The doubled `+998998XXXXXXXXX` sent by older website builds is repaired to `+998XXXXXXXXX`, so older builds keep working until they are redeployed.
+- **`name` / `message`:** trimmed, and must not be empty. Max lengths are 100 / 2000.
+- **`201`** → `{ "success": true, "data": { "id", "name", "phone", "message", "isRead": false, "createdAt", "updatedAt" } }`.
+- **Errors:**
+  - `400`: validation failed or `X-Fingerprint` is missing.
+  - `429`: a second successful contact submit from the same visitor within 60 s, or more than 5 requests/min per IP.
+
+  A failed submission does not start the lock. The lock is per route, so sending a contact message does **not** block the order form.
+
