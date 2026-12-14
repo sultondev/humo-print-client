@@ -403,7 +403,19 @@
     "action_title": "Нравится? 🎉",
     "action_desc": "Нажмите кнопку ниже, чтобы заказать этот продукт.",
     "clear_logo": "Удалить логотип",
-    "file_error": "Пожалуйста, загрузите файл изображения (PNG, JPG или SVG)"
+    "file_error": "Пожалуйста, загрузите файл изображения (PNG, JPG или SVG)",
+    "view_3d": "3D",
+    "view_photo": "Фото",
+    "loading_3d": "Загрузка 3D…",
+    "rotate_hint": "Вращайте",
+    "reset_view": "Вид спереди",
+    "color_label": "Цвет футболки",
+    "color_white": "Белый",
+    "color_black": "Чёрный",
+    "color_gray": "Серый",
+    "color_navy": "Тёмно-синий",
+    "wind": "Ветер",
+    "color_custom": "Свой цвет"
   },
   "contact": {
     "label": "Контакты",

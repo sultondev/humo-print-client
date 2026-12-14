@@ -13,6 +13,10 @@ interface ProductConfig {
   img: string
   zone: { top: number; left: number; width: number; height: number }
   zoneRealCm: number
+  /** Photo view: % of stage width per cm of logo, when the photo's scale differs from zone.width / zoneRealCm. */
+  cmToPct?: number
+  /** Photo view: tallest the logo may be, in % of stage height (shrinks tall logos to stay on the product). */
+  maxLogoHeightPct?: number
   bg: string
   defaultSizeCm: number
 }
@@ -43,10 +47,13 @@ const PRODUCTS: ProductConfig[] = [
     labelKey: 'try.product_mug',
     icon: '☕',
     img: 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?w=900&q=85',
-    zone: { top: 45, left: 50, width: 22, height: 22 },
+    // The mug body sits lower-left in the photo (~30% of the stage wide for an ~8 cm diameter).
+    zone: { top: 65, left: 22.5, width: 22, height: 22 },
     zoneRealCm: 22,
+    cmToPct: 3,
+    maxLogoHeightPct: 30,
     bg: '#F2EFEA',
-    defaultSizeCm: 12,
+    defaultSizeCm: 8,
   },
   {
     id: 'book',
@@ -74,8 +81,39 @@ const fileError = ref('')
 const stageRef = ref<HTMLElement | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
 
-const product = computed(() => PRODUCTS.find(p => p.id === activeProductId.value) ?? PRODUCTS[0])
-const logoWidthPct = computed(() => (logoSizeCm.value / product.value.zoneRealCm) * product.value.zone.width)
+const SHIRT_COLORS = [
+  { id: 'white', hex: '#F2F1EE' },
+  { id: 'black', hex: '#1C1C1E' },
+  { id: 'gray', hex: '#9C9C9A' },
+  { id: 'navy', hex: '#1F2A44' },
+]
+
+const viewMode = ref<'3d' | 'photo'>('3d')
+const webglUnsupported = ref(false)
+const shirtColor = ref(SHIRT_COLORS[0]!.hex)
+const resetKey = ref(0)
+const isCustomColor = computed(() => !SHIRT_COLORS.some(c => c.hex.toLowerCase() === shirtColor.value.toLowerCase()))
+
+const product = computed(() => PRODUCTS.find(p => p.id === activeProductId.value) ?? PRODUCTS[0]!)
+const is3d = computed(() => viewMode.value === '3d' && !webglUnsupported.value)
+// Starting colour per product in 3D (the cap reads best dark, the notebook cover navy).
+const DEFAULT_3D_COLOR: Record<string, string> = { tshirt: '#F2F1EE', cap: '#1C1C1E', mug: '#F2F1EE', book: '#1F2A44' }
+// Height / width of the uploaded logo, to keep tall logos on small products in the photo view.
+const logoAspect = ref(1)
+watch(logoDataUrl, (url) => {
+  if (!url || !import.meta.client) return
+  const img = new Image()
+  img.onload = () => { logoAspect.value = img.width ? img.height / img.width : 1 }
+  img.src = url
+}, { immediate: true })
+
+const STAGE_ASPECT = 4 / 3 // photo stage width / height
+const logoWidthPct = computed(() => {
+  const p = product.value
+  const width = logoSizeCm.value * (p.cmToPct ?? p.zone.width / p.zoneRealCm)
+  if (!p.maxLogoHeightPct) return width
+  return Math.min(width, p.maxLogoHeightPct / (logoAspect.value * STAGE_ASPECT))
+})
 
 onMounted(() => {
   try {
@@ -89,6 +127,7 @@ watch(activeProductId, () => {
   logoOffsetY.value = 0
   logoRotation.value = 0
   logoSizeCm.value = Math.min(product.value.defaultSizeCm, DTF_MAX_WIDTH_CM)
+  shirtColor.value = DEFAULT_3D_COLOR[product.value.id] ?? SHIRT_COLORS[0]!.hex
 })
 
 watch(logoSizeCm, (val) => {
@@ -132,6 +171,7 @@ const resetSettings = () => {
   logoOffsetX.value = 0
   logoOffsetY.value = 0
   logoRotation.value = 0
+  resetKey.value++
 }
 
 // Drag-to-reposition logo on stage
@@ -202,16 +242,108 @@ const onLogoPointerDown = (e: MouseEvent | TouchEvent) => {
               <span class="text-base">{{ p.icon }}</span>
               {{ t(p.labelKey) }}
             </button>
+
+            <div
+              v-if="!webglUnsupported"
+              class="ml-auto flex items-center bg-white rounded-full"
+              style="padding: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.06);"
+            >
+              <button
+                v-for="mode in (['3d', 'photo'] as const)"
+                :key="mode"
+                type="button"
+                class="rounded-full font-sans font-semibold text-[13px] border-none cursor-pointer transition-all duration-200"
+                style="padding: 8px 16px;"
+                :style="{
+                  background: viewMode === mode ? '#E85D26' : 'transparent',
+                  color: viewMode === mode ? '#fff' : '#6B6B6B',
+                }"
+                :aria-pressed="viewMode === mode"
+                @click="viewMode = mode"
+              >
+                {{ mode === '3d' ? t('try.view_3d') : t('try.view_photo') }}
+              </button>
+            </div>
           </div>
 
           <!-- Stage -->
           <div
             ref="stageRef"
             class="relative rounded-2xl overflow-hidden select-none"
-            style="aspect-ratio: 4/3; box-shadow: 0 8px 32px rgba(0,0,0,0.08);"
-            :style="{ background: product.bg }"
+            :class="is3d ? 'aspect-square sm:aspect-[4/3]' : 'aspect-[4/3]'"
+            style="box-shadow: 0 8px 32px rgba(0,0,0,0.08);"
+            :style="{ background: is3d ? '#E8E5E0' : product.bg }"
           >
+            <ClientOnly v-if="is3d">
+              <LazyTryProduct3D
+                :key="product.id"
+                :product-id="(product.id as 'tshirt' | 'cap' | 'mug' | 'book')"
+                :logo-url="logoDataUrl"
+                :size-cm="logoSizeCm"
+                :rotation="logoRotation"
+                :color="shirtColor"
+                :reset-key="resetKey"
+                @unsupported="webglUnsupported = true"
+              />
+              <template #fallback>
+                <div class="absolute inset-0 flex items-center justify-center font-mono text-[11px] text-muted tracking-[0.1em] uppercase">
+                  {{ t('try.loading_3d') }}
+                </div>
+              </template>
+            </ClientOnly>
+
+            <!-- Shirt colour swatches (3D only) -->
+            <div
+              v-if="is3d"
+              class="absolute flex items-center gap-2 rounded-full"
+              style="bottom: 16px; left: 16px; background: rgba(255,255,255,0.85); backdrop-filter: blur(8px); padding: 6px 10px;"
+              role="radiogroup"
+              :aria-label="t('try.color_label')"
+            >
+              <button
+                v-for="c in SHIRT_COLORS"
+                :key="c.id"
+                type="button"
+                role="radio"
+                :aria-checked="shirtColor === c.hex"
+                :aria-label="t(`try.color_${c.id}`)"
+                :title="t(`try.color_${c.id}`)"
+                class="rounded-full cursor-pointer transition-all duration-150"
+                style="width: 22px; height: 22px;"
+                :style="{
+                  background: c.hex,
+                  border: shirtColor === c.hex ? '2px solid #E85D26' : '1px solid rgba(0,0,0,0.15)',
+                  transform: shirtColor === c.hex ? 'scale(1.12)' : 'none',
+                }"
+                @click="shirtColor = c.hex"
+              />
+
+              <!-- Custom colour: a native colour picker behind a rainbow swatch -->
+              <label
+                class="relative rounded-full cursor-pointer transition-all duration-150 overflow-hidden"
+                style="width: 22px; height: 22px;"
+                :style="{
+                  background: isCustomColor
+                    ? shirtColor
+                    : 'conic-gradient(#E85D26, #F5C518, #3BB273, #2D9CDB, #7B61FF, #E0457B, #E85D26)',
+                  border: isCustomColor ? '2px solid #E85D26' : '1px solid rgba(0,0,0,0.15)',
+                  transform: isCustomColor ? 'scale(1.12)' : 'none',
+                }"
+                :title="t('try.color_custom')"
+              >
+                <input
+                  type="color"
+                  :value="isCustomColor ? shirtColor : '#E85D26'"
+                  :aria-label="t('try.color_custom')"
+                  class="absolute inset-0 opacity-0 cursor-pointer"
+                  style="width: 100%; height: 100%;"
+                  @input="shirtColor = ($event.target as HTMLInputElement).value"
+                />
+              </label>
+            </div>
+
             <img
+              v-if="!is3d"
               :src="product.img"
               :alt="t(product.labelKey)"
               class="w-full h-full object-cover block pointer-events-none"
@@ -220,7 +352,7 @@ const onLogoPointerDown = (e: MouseEvent | TouchEvent) => {
 
             <!-- Draggable logo overlay -->
             <div
-              v-if="logoDataUrl"
+              v-if="!is3d && logoDataUrl"
               class="absolute flex items-center justify-center"
               style="touch-action: none; border-radius: 2px; height: auto;"
               :style="{
@@ -253,7 +385,7 @@ const onLogoPointerDown = (e: MouseEvent | TouchEvent) => {
 
             <!-- Empty state: logo zone placeholder -->
             <div
-              v-else
+              v-else-if="!is3d"
               class="absolute flex items-center justify-center"
               style="border: 2px dashed rgba(232,93,38,0.7); border-radius: 8px; background: rgba(232,93,38,0.08); backdrop-filter: blur(4px);"
               :style="{
@@ -274,7 +406,7 @@ const onLogoPointerDown = (e: MouseEvent | TouchEvent) => {
 
             <!-- Drag hint pill -->
             <div
-              v-if="logoDataUrl && !isDragging"
+              v-if="!is3d && logoDataUrl && !isDragging"
               class="absolute pointer-events-none flex items-center gap-1.5 rounded-full font-sans text-[11px]"
               style="top: 16px; left: 16px; background: rgba(15,15,15,0.75); backdrop-filter: blur(8px); padding: 6px 12px; color: rgba(255,255,255,0.85);"
             >
@@ -284,6 +416,7 @@ const onLogoPointerDown = (e: MouseEvent | TouchEvent) => {
             <!-- Watermark -->
             <div
               class="absolute pointer-events-none font-mono text-[10px]"
+              :class="is3d ? 'hidden sm:block' : ''"
               style="bottom: 16px; right: 16px; background: rgba(15,15,15,0.7); backdrop-filter: blur(8px); padding: 6px 10px; border-radius: 6px; color: rgba(255,255,255,0.7); letter-spacing: 0.08em;"
             >
               humo<span class="text-accent">print</span> mockup
