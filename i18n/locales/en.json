@@ -415,7 +415,16 @@
     "color_gray": "Gray",
     "color_navy": "Navy",
     "wind": "Wind",
-    "color_custom": "Custom color"
+    "color_custom": "Custom color",
+    "pack_title": "Ready-made logos",
+    "pack_subtitle": "No logo yet? Pick a ready-made one to try.",
+    "pack_all": "All",
+    "pack_categories": {
+      "philosophy": "Philosophy",
+      "cars": "Cars",
+      "text": "Text",
+      "business": "Business"
+    }
   },
   "contact": {
     "label": "Contact",

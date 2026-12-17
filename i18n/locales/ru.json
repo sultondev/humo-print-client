@@ -415,7 +415,16 @@
     "color_gray": "Серый",
     "color_navy": "Тёмно-синий",
     "wind": "Ветер",
-    "color_custom": "Свой цвет"
+    "color_custom": "Свой цвет",
+    "pack_title": "Готовые логотипы",
+    "pack_subtitle": "Нет своего логотипа? Выберите готовый и посмотрите, как он выглядит.",
+    "pack_all": "Все",
+    "pack_categories": {
+      "philosophy": "Философия",
+      "cars": "Машины",
+      "text": "Текст",
+      "business": "Бизнес"
+    }
   },
   "contact": {
     "label": "Контакты",

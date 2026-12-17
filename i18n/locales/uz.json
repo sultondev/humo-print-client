@@ -415,7 +415,16 @@
     "color_gray": "Kulrang",
     "color_navy": "To'q ko'k",
     "wind": "Shamol",
-    "color_custom": "O'z rangingiz"
+    "color_custom": "O'z rangingiz",
+    "pack_title": "Tayyor logotiplar",
+    "pack_subtitle": "Logotipingiz yo‘qmi? Tayyoridan birini tanlab ko‘ring.",
+    "pack_all": "Hammasi",
+    "pack_categories": {
+      "philosophy": "Falsafa",
+      "cars": "Mashinalar",
+      "text": "Matn",
+      "business": "Biznes"
+    }
   },
   "contact": {
     "label": "Aloqa",

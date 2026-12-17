@@ -110,6 +110,10 @@ const productMeshes: THREE.Mesh[] = []
 let paint: THREE.MeshStandardMaterial
 let printMesh: THREE.Mesh | null = null
 let printMaterial: THREE.MeshStandardMaterial
+// Dashed frame around the logo, so it reads as movable. Never part of the print itself.
+let outlineMesh: THREE.Mesh | null = null
+let outlineMaterial: THREE.MeshBasicMaterial
+let outlineTexture: THREE.CanvasTexture | null = null
 let zoneTexture: THREE.CanvasTexture
 let logoTexture: THREE.Texture | null = null
 let logoImage: HTMLImageElement | null = null
@@ -395,7 +399,40 @@ const buildDecalPrint = (hasLogo: boolean) => {
   // CSS rotate() is clockwise; a positive Euler z is counter-clockwise when seen from the front.
   const orientation = new THREE.Euler(0, 0, hasLogo ? -THREE.MathUtils.degToRad(props.rotation) : 0)
   printMaterial.map = hasLogo ? logoTexture : zoneTexture
-  return new DecalGeometry(hit.object as THREE.Mesh, hit.point, orientation, new THREE.Vector3(width, height, setup.decalDepth))
+  const mesh = hit.object as THREE.Mesh
+  const geo = new DecalGeometry(mesh, hit.point, orientation, new THREE.Vector3(width, height, setup.decalDepth))
+  if (!hasLogo) return { geo, outline: null }
+  const pad = outlinePad(width, height)
+  const outline = {
+    geo: new DecalGeometry(mesh, hit.point, orientation, new THREE.Vector3(width + pad * 2, height + pad * 2, setup.decalDepth)),
+    width: width + pad * 2,
+    height: height + pad * 2,
+  }
+  return { geo, outline }
+}
+
+const outlinePad = (width: number, height: number) => Math.max(0.5, Math.max(width, height) * 0.05)
+
+/** Dashed rounded rectangle on a canvas with the frame's aspect, so dashes keep their length. */
+const makeOutlineTexture = (widthCm: number, heightCm: number) => {
+  const pxPerCm = 512 / Math.max(widthCm, heightCm)
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(8, Math.round(widthCm * pxPerCm))
+  canvas.height = Math.max(8, Math.round(heightCm * pxPerCm))
+  const ctx = canvas.getContext('2d')!
+  const line = 9 // px on the 512 px long side — scales with the logo, so small products get a fine frame
+  const inset = line / 2 + 1
+  ctx.lineWidth = line
+  ctx.lineCap = 'round'
+  ctx.setLineDash([26, 18])
+  ctx.strokeStyle = '#E85D26'
+  ctx.beginPath()
+  ctx.roundRect(inset, inset, canvas.width - inset * 2, canvas.height - inset * 2, Math.min(18, canvas.width / 6))
+  ctx.stroke()
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = renderer?.capabilities.getMaxAnisotropy() ?? 1
+  return tex
 }
 
 /** Arc range (cm, measured from the front) the print may cover: all the way round except the handle. */
@@ -438,12 +475,18 @@ const buildWrapPrint = (hasLogo: boolean) => {
     logoPos.y = centerY
   }
 
-  const radius = wrap.radius + 0.04
-  const thetaLength = width / radius
-  const thetaStart = centerArc / radius - thetaLength / 2
-  const geo = new THREE.CylinderGeometry(radius, radius, height, 96, 1, true, thetaStart, thetaLength)
-  geo.translate(wrap.cx, centerY + productGroup.position.y, wrap.cz)
-  return geo
+  const band = (r: number, w: number, h: number) => {
+    const thetaLength = w / r
+    const thetaStart = centerArc / r - thetaLength / 2
+    const g = new THREE.CylinderGeometry(r, r, h, 96, 1, true, thetaStart, thetaLength)
+    g.translate(wrap.cx, centerY + productGroup.position.y, wrap.cz)
+    return g
+  }
+  const geo = band(wrap.radius + 0.04, width, height)
+  if (!hasLogo) return { geo, outline: null }
+  const pad = outlinePad(width, height)
+  const outline = { geo: band(wrap.radius + 0.06, width + pad * 2, height + pad * 2), width: width + pad * 2, height: height + pad * 2 }
+  return { geo, outline }
 }
 
 const rebuildPrint = () => {
@@ -453,15 +496,38 @@ const rebuildPrint = () => {
     printMesh.geometry.dispose()
     printMesh = null
   }
+  if (outlineMesh) {
+    scene.remove(outlineMesh)
+    outlineMesh.geometry.dispose()
+    outlineMesh = null
+  }
   const hasLogo = !!logoTexture
   productGroup.updateMatrixWorld(true)
-  const geo = setup.mode === 'wrap' ? buildWrapPrint(hasLogo) : buildDecalPrint(hasLogo)
-  if (!geo) return
+  const built = setup.mode === 'wrap' ? buildWrapPrint(hasLogo) : buildDecalPrint(hasLogo)
+  if (!built) return
   printMaterial.needsUpdate = true
-  printMesh = new THREE.Mesh(geo, printMaterial)
+  printMesh = new THREE.Mesh(built.geo, printMaterial)
   printMesh.renderOrder = 1
   scene.add(printMesh)
+
+  if (built.outline) {
+    outlineTexture?.dispose()
+    outlineTexture = makeOutlineTexture(built.outline.width, built.outline.height)
+    outlineMaterial.map = outlineTexture
+    outlineMaterial.needsUpdate = true
+    outlineMesh = new THREE.Mesh(built.outline.geo, outlineMaterial)
+    outlineMesh.renderOrder = 2
+    outlineMesh.visible = hoveringLogo.value || draggingLogo.value
+    scene.add(outlineMesh)
+  }
 }
+
+// Frame and drag cursor only while the logo is hovered or dragged.
+// The cursor goes on the canvas itself: OrbitControls writes `cursor: auto` there, which beats the parent's.
+watch([hoveringLogo, draggingLogo], ([hover, drag]) => {
+  if (outlineMesh) outlineMesh.visible = hover || drag
+  if (renderer) renderer.domElement.style.cursor = drag ? 'grabbing' : hover ? 'grab' : ''
+})
 
 let printQueued = false
 const queuePrint = () => {
@@ -510,7 +576,8 @@ const setPointer = (e: PointerEvent) => {
 const hitsLogo = (e: PointerEvent) => {
   if (!printMesh || !logoTexture) return false
   setPointer(e)
-  return raycaster.intersectObject(printMesh, false).length > 0
+  const targets = outlineMesh ? [printMesh, outlineMesh] : [printMesh]
+  return raycaster.intersectObjects(targets, false).length > 0
 }
 
 const moveLogoTo = (e: PointerEvent) => {
@@ -551,6 +618,10 @@ const onPointerMove = (e: PointerEvent) => {
     return
   }
   if (e.pointerType === 'mouse') hoveringLogo.value = hitsLogo(e)
+}
+
+const onPointerLeave = () => {
+  if (!draggingLogo.value) hoveringLogo.value = false
 }
 
 const onPointerUp = (e: PointerEvent) => {
@@ -640,11 +711,19 @@ onMounted(() => {
     polygonOffset: true,
     polygonOffsetFactor: -4,
   })
+  outlineMaterial = new THREE.MeshBasicMaterial({
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -6,
+    toneMapped: false,
+  })
   if (setup.cloth) {
     applyClothMotion(paint, 0.01) // shirt meshes are in metres under a ×100 parent
     applyClothMotion(printMaterial, 1) // decal geometry is already in world cm
+    applyClothMotion(outlineMaterial, 1)
   }
-  disposables.push(paint, zoneTexture, printMaterial)
+  disposables.push(paint, zoneTexture, printMaterial, outlineMaterial)
 
   productGroup = new THREE.Group()
   scene.add(productGroup)
@@ -668,6 +747,7 @@ onMounted(() => {
   canvas.addEventListener('pointermove', onPointerMove)
   canvas.addEventListener('pointerup', onPointerUp)
   canvas.addEventListener('pointercancel', onPointerUp)
+  canvas.addEventListener('pointerleave', onPointerLeave)
 
   resizeObserver = new ResizeObserver(resize)
   resizeObserver.observe(el)
@@ -705,6 +785,8 @@ onBeforeUnmount(() => {
   renderer.setAnimationLoop(null)
   controls.dispose()
   printMesh?.geometry.dispose()
+  outlineMesh?.geometry.dispose()
+  outlineTexture?.dispose()
   logoTexture?.dispose()
   rotatedTexture?.dispose()
   disposables.forEach(d => d.dispose())
@@ -729,7 +811,6 @@ watch(() => props.resetKey, () => {
     <div
       ref="containerRef"
       class="absolute inset-0"
-      :style="{ cursor: draggingLogo ? 'grabbing' : hoveringLogo ? 'grab' : 'auto' }"
     />
 
     <div

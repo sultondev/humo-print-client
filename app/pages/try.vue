@@ -1,5 +1,7 @@
 <script setup lang="ts">
-const { t } = useI18n()
+import type { LogoPackItem } from '~/types/api'
+
+const { t, te } = useI18n()
 const localePath = useLocalePath()
 
 useSeoMeta({ title: computed(() => `${t('try.page_title')} — humoprint`) })
@@ -68,6 +70,7 @@ const PRODUCTS: ProductConfig[] = [
 ]
 
 const LS_KEY = 'humoprint_logo_v1'
+const PACK_LS_KEY = 'humoprint_logo_pack_v1' // id of the ready-made logo in LS_KEY, if any
 
 const activeProductId = ref('tshirt')
 const logoDataUrl = ref<string | null>(null)
@@ -118,7 +121,10 @@ const logoWidthPct = computed(() => {
 onMounted(() => {
   try {
     const saved = localStorage.getItem(LS_KEY)
-    if (saved) logoDataUrl.value = saved
+    if (saved) {
+      logoDataUrl.value = saved
+      selectedPackId.value = localStorage.getItem(PACK_LS_KEY)
+    }
   } catch (e) {}
 })
 
@@ -145,10 +151,103 @@ const handleFile = (file: File | undefined) => {
   reader.onload = (e) => {
     const dataUrl = e.target?.result as string
     logoDataUrl.value = dataUrl
-    try { localStorage.setItem(LS_KEY, dataUrl) } catch (_) {}
+    selectedPackId.value = null
+    try {
+      localStorage.setItem(LS_KEY, dataUrl)
+      localStorage.removeItem(PACK_LS_KEY)
+    } catch (_) {}
   }
   reader.readAsDataURL(file)
 }
+
+// ---------- ready-made logo pack (app/assets/logo-pack, later the admin panel) ----------
+const { categories: packCategories } = useLogoPack()
+const packCategory = ref('all')
+const selectedPackId = ref<string | null>(null)
+const packItems = computed(() =>
+  packCategory.value === 'all'
+    ? packCategories.value.flatMap(c => c.items)
+    : packCategories.value.find(c => c.id === packCategory.value)?.items ?? [],
+)
+const packCategoryLabel = (id: string) => {
+  const key = `try.pack_categories.${id}`
+  return te(key) ? t(key) : id.charAt(0).toUpperCase() + id.slice(1)
+}
+
+// Rasterise to a PNG data URL so SVGs get a real size, the 3D texture is sharp,
+// and the choice survives a reload through localStorage like an upload does.
+const rasterizeLogo = (url: string, maxSide = 1024) => new Promise<string>((resolve, reject) => {
+  const img = new Image()
+  img.onload = () => {
+    const w = img.naturalWidth || maxSide
+    const h = img.naturalHeight || maxSide
+    const k = maxSide / Math.max(w, h)
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(w * k)
+    canvas.height = Math.round(h * k)
+    canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
+    resolve(canvas.toDataURL('image/png'))
+  }
+  img.onerror = reject
+  img.src = url
+})
+
+// Transparent pack designs draw their main colour with `currentColor` (root color="#0B0B0B").
+// Swap it for a light ink on dark products so the type stays readable. Photo mockups are light.
+const DEFAULT_INK = '#0B0B0B'
+const LIGHT_INK = '#F5F2EC'
+const packInk = computed(() => {
+  if (!is3d.value) return DEFAULT_INK
+  const hex = shirtColor.value.replace('#', '')
+  const [r, g, b] = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number]
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.45 ? LIGHT_INK : DEFAULT_INK
+})
+
+const svgCache = new Map<string, string>()
+const inkedUrl = async (url: string, ink: string) => {
+  if (!/\.svg(\?|$)|^data:image\/svg/.test(url)) return url
+  let svg = svgCache.get(url)
+  if (!svg) {
+    svg = await (await fetch(url)).text()
+    svgCache.set(url, svg)
+  }
+  if (!svg.includes('currentColor')) return url
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace(`color="${DEFAULT_INK}"`, `color="${ink}"`))
+}
+
+const findPackItem = (id: string | null) =>
+  id ? packCategories.value.flatMap(c => c.items).find(i => i.id === id) ?? null : null
+
+/** `keepPlacement` re-inks the current pick without moving or resizing it. */
+const pickPackLogo = async (item: LogoPackItem, keepPlacement = false) => {
+  fileError.value = ''
+  try {
+    const dataUrl = await rasterizeLogo(await inkedUrl(item.url, packInk.value))
+    logoDataUrl.value = dataUrl
+    selectedPackId.value = item.id
+    if (!keepPlacement) {
+      logoSizeCm.value = Math.min(product.value.defaultSizeCm, DTF_MAX_WIDTH_CM)
+      logoOffsetX.value = 0
+      logoOffsetY.value = 0
+      logoRotation.value = 0
+    }
+    if (fileInputRef.value) fileInputRef.value.value = ''
+    try {
+      localStorage.setItem(LS_KEY, dataUrl)
+      localStorage.setItem(PACK_LS_KEY, item.id)
+    } catch (_) {}
+  } catch (_) {
+    fileError.value = t('try.file_error')
+  }
+}
+
+// Re-ink the picked design when the product colour or view changes (and once after a reload).
+const reinkPack = () => {
+  const item = findPackItem(selectedPackId.value)
+  if (item && logoDataUrl.value) pickPackLogo(item, true)
+}
+watch(packInk, reinkPack)
+onMounted(() => nextTick(reinkPack))
 
 const handleInputChange = (e: Event) => {
   handleFile((e.target as HTMLInputElement).files?.[0])
@@ -162,7 +261,11 @@ const handleDrop = (e: DragEvent) => {
 
 const clearLogo = () => {
   logoDataUrl.value = null
-  try { localStorage.removeItem(LS_KEY) } catch (_) {}
+  selectedPackId.value = null
+  try {
+    localStorage.removeItem(LS_KEY)
+    localStorage.removeItem(PACK_LS_KEY)
+  } catch (_) {}
   if (fileInputRef.value) fileInputRef.value.value = ''
 }
 
@@ -440,6 +543,49 @@ const onLogoPointerDown = (e: MouseEvent | TouchEvent) => {
             >
               Logo: {{ logoSizeCm.toFixed(1) }}{{ t('try.size_info_unit') }} · {{ Math.round(logoRotation) }}°
             </span>
+          </div>
+
+          <!-- Ready-made logo pack -->
+          <div
+            v-if="packCategories.length"
+            class="mt-3.5 bg-white rounded-2xl"
+            style="padding: 18px; box-shadow: 0 1px 4px rgba(0,0,0,0.05);"
+          >
+            <div class="flex items-baseline justify-between gap-3 flex-wrap mb-3">
+              <h3 class="font-outfit font-bold text-[17px] text-dark">{{ t('try.pack_title') }}</h3>
+              <p class="font-sans text-[13px] text-muted">{{ t('try.pack_subtitle') }}</p>
+            </div>
+
+            <div class="flex gap-2 overflow-x-auto pb-1 mb-3" style="scrollbar-width: none;">
+              <button
+                v-for="cat in [{ id: 'all' }, ...packCategories]"
+                :key="cat.id"
+                type="button"
+                class="shrink-0 rounded-full font-sans text-[13px] font-medium cursor-pointer transition-all duration-[250ms] ease-out"
+                :class="packCategory === cat.id ? 'bg-dark text-white' : 'bg-cream text-dark hover:bg-black/10'"
+                style="padding: 6px 14px;"
+                @click="packCategory = cat.id"
+              >
+                {{ cat.id === 'all' ? t('try.pack_all') : packCategoryLabel(cat.id) }}
+              </button>
+            </div>
+
+            <div class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-2.5">
+              <button
+                v-for="item in packItems"
+                :key="item.id"
+                type="button"
+                class="aspect-[3/4] rounded-xl bg-cream flex items-center justify-center cursor-pointer transition-all duration-[250ms] ease-out hover:-translate-y-0.5"
+                :class="selectedPackId === item.id ? 'ring-2 ring-accent' : 'ring-1 ring-black/5'"
+                style="padding: 10%;"
+                :aria-pressed="selectedPackId === item.id"
+                :aria-label="item.name"
+                :title="item.name"
+                @click="pickPackLogo(item)"
+              >
+                <img :src="item.url" :alt="item.name" loading="lazy" class="max-w-full max-h-full object-contain" />
+              </button>
+            </div>
           </div>
         </div>
 
