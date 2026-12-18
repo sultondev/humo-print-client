@@ -403,7 +403,28 @@
     "action_title": "Like it? 🎉",
     "action_desc": "Click the button below to order this product in real life.",
     "clear_logo": "Remove logo",
-    "file_error": "Please upload an image file (PNG, JPG or SVG)"
+    "file_error": "Please upload an image file (PNG, JPG or SVG)",
+    "view_3d": "3D",
+    "view_photo": "Photo",
+    "loading_3d": "Loading 3D…",
+    "rotate_hint": "Drag to rotate",
+    "reset_view": "Front view",
+    "color_label": "T-shirt color",
+    "color_white": "White",
+    "color_black": "Black",
+    "color_gray": "Gray",
+    "color_navy": "Navy",
+    "wind": "Wind",
+    "color_custom": "Custom color",
+    "pack_title": "Ready-made logos",
+    "pack_subtitle": "No logo yet? Pick a ready-made one to try.",
+    "pack_all": "All",
+    "pack_categories": {
+      "philosophy": "Philosophy",
+      "cars": "Cars",
+      "text": "Text",
+      "business": "Business"
+    }
   },
   "contact": {
     "label": "Contact",

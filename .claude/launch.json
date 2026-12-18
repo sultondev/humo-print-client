@@ -6,6 +6,12 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["dev"],
       "port": 3009
+    },
+    {
+      "name": "nuxt-dev-node22",
+      "runtimeExecutable": "C:/nvm/v22.12.0/node.exe",
+      "runtimeArgs": ["node_modules/nuxt/bin/nuxt.mjs", "dev"],
+      "port": 3009
     }
   ]
 }

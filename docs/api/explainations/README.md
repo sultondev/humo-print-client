@@ -19,6 +19,7 @@ these files afterwards.
 |---|---|---|---|---|
 | Orders | POST | `/api/v1/new-orders` | implemented in frontend | [orders.md](./orders.md) |
 | Contacts | POST | `/api/v1/contacts` | implemented in frontend | [contacts.md](./contacts.md) |
+| Logo pack | GET | `/api/v1/logo-pack` | candidate (not called yet) | [logo-pack.md](./logo-pack.md) |
 | Services | GET | `/api/v1/services` | candidate (not called) | see below |
 | Portfolio | GET | `/api/v1/portfolio` | candidate (not called) | see below |
 | Promo codes | POST | `/api/v1/promo-codes/validate` | candidate (not called) | see below |

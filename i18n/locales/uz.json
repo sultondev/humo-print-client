@@ -403,7 +403,28 @@
     "action_title": "Yoqdimi? 🎉",
     "action_desc": "Bu mahsulotni real hayotda buyurtma qilish uchun pastdagi tugmani bosing.",
     "clear_logo": "Logotipni o'chirish",
-    "file_error": "Iltimos, rasm faylini yuklang (PNG, JPG yoki SVG)"
+    "file_error": "Iltimos, rasm faylini yuklang (PNG, JPG yoki SVG)",
+    "view_3d": "3D",
+    "view_photo": "Foto",
+    "loading_3d": "3D yuklanmoqda…",
+    "rotate_hint": "Aylantirib ko'ring",
+    "reset_view": "Old tomondan",
+    "color_label": "Futbolka rangi",
+    "color_white": "Oq",
+    "color_black": "Qora",
+    "color_gray": "Kulrang",
+    "color_navy": "To'q ko'k",
+    "wind": "Shamol",
+    "color_custom": "O'z rangingiz",
+    "pack_title": "Tayyor logotiplar",
+    "pack_subtitle": "Logotipingiz yo‘qmi? Tayyoridan birini tanlab ko‘ring.",
+    "pack_all": "Hammasi",
+    "pack_categories": {
+      "philosophy": "Falsafa",
+      "cars": "Mashinalar",
+      "text": "Matn",
+      "business": "Biznes"
+    }
   },
   "contact": {
     "label": "Aloqa",

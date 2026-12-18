@@ -73,3 +73,19 @@ export interface CreateContactBody {
   phone: string
   message: string
 }
+
+// ─── Domain: Logo pack (ready-made logos on /try) ─────────────────────────────
+// Today built from app/assets/logo-pack; later served by GET /api/v1/logo-pack (admin-managed).
+
+export interface LogoPackItem {
+  id: string          // stable id, e.g. "business/peak"
+  category: string    // category id
+  name: string
+  url: string
+}
+
+export interface LogoPackCategory {
+  id: string          // e.g. "business" — label via i18n try.pack_categories.<id>, or `name`
+  name?: Partial<Record<'uz' | 'ru' | 'en', string>>
+  items: LogoPackItem[]
+}
